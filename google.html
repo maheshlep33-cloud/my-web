@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Dino Boost Runner</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: sans-serif;
+      background: #f4f4f4;
+      text-align: center;
+      padding: 20px;
+    }
+    #game {
+      position: relative;
+      width: 800px;
+      height: 200px;
+      margin: 0 auto 20px;
+      background: #fff;
+      border: 3px solid #333;
+      overflow: hidden;
+    }
+    #dino {
+      position: absolute;
+      bottom: 0;
+      left: 50px;
+      width: 44px;
+      height: 47px;
+    }
+    .cactus {
+      position: absolute;
+      bottom: 0;
+      width: 30px;
+      height: 60px;
+    }
+    .shield {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      top: 70px;
+    }
+    #score {
+      font-size: 20px;
+      margin-top: 10px;
+    }
+    #shieldStatus {
+      font-size: 16px;
+      color: blue;
+    }
+    #controls {
+      margin-top: 15px;
+    }
+    button {
+      padding: 8px 16px;
+      font-size: 16px;
+      margin: 5px;
+      background: #222;
+      color: #fff;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    #gameOverMsg {
+      font-size: 26px;
+      color: red;
+      display: none;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+
+  <h2>Dino Boost Runner</h2>
+
+  <div id="game">
+    <div id="dino">
+      <!-- Enhanced SVG Dino -->
+      <svg width="44" height="47" viewBox="0 0 44 47" xmlns="http://www.w3.org/2000/svg">
+        <!-- Body -->
+        <rect x="0" y="12" width="28" height="20" fill="#333"/>
+        <!-- Head -->
+        <polygon points="28,12 44,22 28,22" fill="#333"/>
+        <!-- Tail -->
+        <polygon points="0,12 -10,8 0,20" fill="#333"/>
+        <!-- Eye -->
+        <circle cx="32" cy="16" r="3" fill="#fff"/>
+        <!-- Legs -->
+        <rect x="4" y="32" width="8" height="15" fill="#333"/>
+        <rect x="16" y="32" width="8" height="15" fill="#333"/>
+      </svg>
+    </div>
+  </div>
+
+  <div id="score">Score: <span id="scoreValue">0</span></div>
+  <div id="shieldStatus">🛡️ Shield: <span id="shieldOn">OFF</span></div>
+
+  <div id="controls">
+    <button onclick="goBack()">⬅️ Back</button>
+    <button onclick="resetGame()">🔄 Reset</button>
+  </div>
+
+  <div id="gameOverMsg">💀 Game Over!</div>
+
+  <!-- Sound -->
+  <audio id="jumpSound" src="https://actions.google.com/sounds/v1/cartoon/cartoon_boing.ogg"></audio>
+
+  <script>
+    const game        = document.getElementById("game");
+    const dino        = document.getElementById("dino");
+    const scoreText   = document.getElementById("scoreValue");
+    const shieldText  = document.getElementById("shieldOn");
+    const gameOverMsg = document.getElementById("gameOverMsg");
+    const jumpSound   = document.getElementById("jumpSound");
+
+    let score       = 0;
+    let shield      = false;
+    let isJumping   = false;
+    let isGameOver  = false;
+    let obstacleInt, shieldInt;
+
+    document.addEventListener("keydown", e => {
+      if ((e.code === "Space" || e.code === "ArrowUp") && !isJumping && !isGameOver) {
+        jump();
+      }
+    });
+
+    function jump() {
+      isJumping = true;
+      jumpSound.play();
+      let pos = 0;
+      const up = setInterval(() => {
+        if (pos >= 100) {
+          clearInterval(up);
+          const down = setInterval(() => {
+            if (pos <= 0) {
+              clearInterval(down);
+              isJumping = false;
+            } else {
+              pos -= 5;
+              dino.style.bottom = pos + "px";
+            }
+          }, 20);
+        } else {
+          pos += 5;
+          dino.style.bottom = pos + "px";
+        }
+      }, 20);
+    }
+
+    function getSpeed() {
+      // Base 5px/frame + +1px every 10 points
+      return 5 + Math.floor(score / 10);
+    }
+
+    function createCactus() {
+      if (isGameOver) return;
+      const cactus = document.createElement("div");
+      cactus.className = "cactus";
+      cactus.style.left = "800px";
+      cactus.innerHTML = `
+        <svg width="30" height="60" viewBox="0 0 30 60" xmlns="http://www.w3.org/2000/svg">
+          <rect x="10" y="0" width="10" height="60" fill="#228B22"/>
+          <rect x="0" y="20" width="10" height="40" fill="#228B22"/>
+          <rect x="20" y="20" width="10" height="40" fill="#228B22"/>
+        </svg>`;
+      game.appendChild(cactus);
+
+      const speed = () => getSpeed();
+      let move = setInterval(() => {
+        if (isGameOver) {
+          clearInterval(move);
+          cactus.remove();
+          return;
+        }
+
+        let left = parseInt(cactus.style.left);
+        cactus.style.left = (left - speed()) + "px";
+
+        if (left < -40) {
+          clearInterval(move);
+          cactus.remove();
+          score++;
+          scoreText.textContent = score;
+        } else if (checkCollision(cactus) && !shield) {
+          clearInterval(move);
+          endGame();
+        }
+      }, 20);
+    }
+
+    function createShield() {
+      if (isGameOver) return;
+      const sh = document.createElement("div");
+      sh.className = "shield";
+      sh.style.left = "800px";
+      sh.innerHTML = `
+        <svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="12" cy="12" r="10" stroke="cyan" stroke-width="2" fill="transparent"/>
+        </svg>`;
+      game.appendChild(sh);
+
+      let move = setInterval(() => {
+        if (isGameOver) {
+          clearInterval(move);
+          sh.remove();
+          return;
+        }
+        let left = parseInt(sh.style.left);
+        sh.style.left = (left - 3) + "px";
+
+        if (left < -30) {
+          clearInterval(move);
+          sh.remove();
+        } else if (checkCollision(sh)) {
+          clearInterval(move);
+          sh.remove();
+          activateShield();
+        }
+      }, 20);
+    }
+
+    function checkCollision(el) {
+      const r1 = dino.getBoundingClientRect();
+      const r2 = el.getBoundingClientRect();
+      return r1.left < r2.right && r1.right > r2.left &&
+             r1.top < r2.bottom && r1.bottom > r2.top;
+    }
+
+    function activateShield() {
+      shield = true;
+      shieldText.textContent = "ON";
+      dino.style.filter = "drop-shadow(0 0 6px cyan)";
+      setTimeout(() => {
+        shield = false;
+        shieldText.textContent = "OFF";
+        dino.style.filter = "none";
+      }, 5000);
+    }
+
+    function startGame() {
+      // reset
+      isGameOver = isJumping = false;
+      shield = false;
+      score = 0;
+      scoreText.textContent = "0";
+      shieldText.textContent = "OFF";
+      gameOverMsg.style.display = "none";
+      dino.style.bottom = "0px";
+
+      clearInterval(obstacleInt);
+      clearInterval(shieldInt);
+      obstacleInt = setInterval(createCactus, 1400);
+      shieldInt   = setInterval(() => {
+        if (Math.random() < 0.4) createShield();
+      }, 10000);
+    }
+
+    function endGame() {
+      isGameOver = true;
+      clearInterval(obstacleInt);
+      clearInterval(shieldInt);
+      document.querySelectorAll(".cactus, .shield").forEach(el => el.remove());
+      gameOverMsg.style.display = "block";
+    }
+
+    function resetGame() {
+      clearInterval(obstacleInt);
+      clearInterval(shieldInt);
+      document.querySelectorAll(".cactus, .shield").forEach(el => el.remove());
+      startGame();
+    }
+
+    function goBack() {
+      window.location.href = "index.html";
+    }
+
+    // launch
+    startGame();
+  </script>
+</body>
+</html>

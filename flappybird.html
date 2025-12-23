@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Flappy Bird Deluxe</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body {
+      margin: 0;
+      background: linear-gradient(to bottom, #70c5ce 0%, #a0e0f0 100%);
+      overflow: hidden;
+      text-align: center;
+      font-family: sans-serif;
+      user-select: none;
+    }
+    canvas {
+      background: #70c5ce;
+      display: block;
+      margin: 20px auto;
+      border: 3px solid #333;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+    }
+    #info {
+      color: #fff;
+      font-size: 22px;
+      font-weight: bold;
+      text-shadow: 1px 1px 2px #000;
+      margin-top: 10px;
+      user-select: none;
+    }
+    #btnContainer {
+      margin: 10px;
+    }
+    .button {
+      padding: 8px 16px;
+      font-size: 16px;
+      margin: 0 5px;
+      cursor: pointer;
+      border: none;
+      border-radius: 4px;
+      background: #ffc20e;
+      color: #333;
+      text-decoration: none;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+      user-select: none;
+    }
+    .button:hover {
+      background: #e0a800;
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="320" height="400"></canvas>
+<div id="info">Score: 0</div>
+<div id="btnContainer">
+  <button class="button" onclick="location.reload()">Restart</button>
+  <a href="index.html" class="button">Back</a>
+</div>
+
+<audio id="flapSound" src="https://www.soundjay.com/buttons/sounds/button-16.mp3" preload="auto"></audio>
+<audio id="hitSound" src="https://www.soundjay.com/buttons/sounds/button-10.mp3" preload="auto"></audio>
+<audio id="bgMusic" src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" loop autoplay></audio>
+
+<script>
+  const canvas = document.getElementById('gameCanvas');
+  const ctx    = canvas.getContext('2d');
+  const info   = document.getElementById('info');
+  const flapSound = document.getElementById('flapSound');
+  const hitSound  = document.getElementById('hitSound');
+  const bgMusic   = document.getElementById('bgMusic');
+
+  let bird, pipes, score, gravity, flapStrength, isGameOver, frame;
+
+  function init() {
+    bird = { x: 60, y: canvas.height/2, size: 32, velocity: 0 };
+    pipes = [];
+    score = 0;
+    gravity = 0.08;
+    flapStrength = -3;
+    isGameOver = false;
+    frame = 0;
+    info.textContent = 'Score: 0';
+    if (bgMusic.paused) bgMusic.play();
+    loop();
+  }
+
+  function drawBackground() {
+    ctx.fillStyle = '#70c5ce';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  function drawBird() {
+    ctx.font         = bird.size + 'px sans-serif';
+    ctx.textAlign    = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🐥', bird.x, bird.y);
+  }
+
+  function drawPipes() {
+    ctx.font = '40px sans-serif';
+    pipes.forEach(p => {
+      for (let y = 0; y < p.top; y += 40) {
+        ctx.fillText('🟩', p.x + p.width/2, y + 30);
+      }
+      for (let y = p.top + p.gap; y < canvas.height; y += 40) {
+        ctx.fillText('🟩', p.x + p.width/2, y + 30);
+      }
+    });
+  }
+
+  function update() {
+    frame++;
+    bird.velocity += gravity;
+    bird.y += bird.velocity;
+
+    if (frame % 100 === 0) {
+      const top = Math.random() * (canvas.height - 160) + 20;
+      pipes.push({ x: canvas.width, width: 40, top, gap: 120, scored: false });
+    }
+
+    pipes.forEach(p => p.x -= 2);
+
+    pipes.forEach(p => {
+      if (
+        bird.x + bird.size/2 > p.x &&
+        bird.x - bird.size/2 < p.x + p.width &&
+        (bird.y - bird.size/2 < p.top ||
+         bird.y + bird.size/2 > p.top + p.gap)
+      ) gameOver();
+
+      if (!p.scored && p.x + p.width < bird.x) {
+        score++;
+        p.scored = true;
+        info.textContent = 'Score: ' + score;
+      }
+    });
+
+    if (bird.y - bird.size/2 < 0 || bird.y + bird.size/2 > canvas.height) {
+      gameOver();
+    }
+
+    pipes = pipes.filter(p => p.x + p.width > 0);
+  }
+
+  function draw() {
+    drawBackground();
+    drawPipes();
+    drawBird();
+  }
+
+  function loop() {
+    if (!isGameOver) {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+  }
+
+  function gameOver() {
+    if (!isGameOver) {
+      isGameOver = true;
+      hitSound.currentTime = 0;
+      hitSound.play();
+      bgMusic.pause();
+      info.textContent += '  - Game Over! Click Restart.';
+    }
+  }
+
+  function flap() {
+    if (!isGameOver) {
+      bird.velocity = flapStrength;
+      flapSound.currentTime = 0;
+      flapSound.play();
+    }
+  }
+
+  document.addEventListener('keydown', e => {
+    if ((e.code === 'Space' || e.key === 'ArrowUp') && !isGameOver) flap();
+  });
+  canvas.addEventListener('click', flap);
+
+  init();
+</script>
+
+</body>
+</html>

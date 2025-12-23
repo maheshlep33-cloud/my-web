@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vertical Racing - Car Game</title>
+  <style>
+    body { margin:0; overflow:hidden; background:#2c3e50; font-family:sans-serif; color:#fff; display:flex; flex-direction:column; align-items:center; }
+    #gameCanvas { background:#7f8c8d; }
+    #info { text-align:center; margin:10px 0; font-size:18px; }
+    #controls, #touchControls { text-align:center; margin-bottom:10px; }
+    .button { padding:6px 12px; margin:0 5px; background:#e67e22; border:none; border-radius:4px; cursor:pointer; color:#fff; font-size:16px; }
+    .button:hover { background:#d35400; }
+    #touchControls button { width:50px; height:50px; font-size:24px; margin:5px; }
+
+     .play-btn {
+  display: inline-block;
+  margin-top: 1rem;
+  padding: 0.5rem 1rem;
+  background-color: #2196f3;
+  color: white;
+  text-decoration: none;
+  border-radius: 8px;
+}
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas" width="320" height="360"></canvas>
+  <div id="info">Score: 0 | High Score: 0</div>
+  <div id="controls">
+    <button class="button" onclick="restart()">Restart</button>
+     <a href="index.html" class="play-btn">back</a>
+  </div>
+  <div id="touchControls">
+    <button onclick="moveLeft()">◀</button>
+    <button onclick="moveUp()">🔼</button>
+    <button onclick="moveDown()">🔽</button>
+    <button onclick="moveRight()">▶</button>
+  </div>
+
+  <audio id="bgMusic" src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" loop preload="auto"></audio>
+  <audio id="crashSound" src="https://www.soundjay.com/button/sounds/button-10.mp3" preload="auto"></audio>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const info = document.getElementById('info');
+    const bgMusic = document.getElementById('bgMusic');
+    const crashSound = document.getElementById('crashSound');
+
+    let player, obstacles, score, highScore, speed, laneWidth, isGameOver, frame;
+
+    function init() {
+      laneWidth = canvas.width / 3;
+      player = { 
+        lane: 1,
+        x: laneCenter(1),
+        y: canvas.height - 50,
+        size: 50,
+        skin: '🚗'
+      };
+      obstacles = [];
+      score = 0;
+      highScore = parseInt(localStorage.getItem('vCarHighScore')) || 0;
+      speed = 4;
+      isGameOver = false;
+      frame = 0;
+      if (bgMusic.paused) bgMusic.play();
+      updateInfo();
+      requestAnimationFrame(loop);
+    }
+
+    function laneCenter(i) {
+      return laneWidth * i + laneWidth/2;
+    }
+
+    function updateInfo() {
+      info.textContent = `Score: ${score} | High Score: ${highScore}`;
+    }
+
+    function drawRoad() {
+      ctx.fillStyle = '#7f8c8d';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = '#ecf0f1'; ctx.lineWidth = 4; ctx.setLineDash([20,20]);
+      for(let i=1;i<3;i++){
+        const x=laneWidth*i;
+        ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,canvas.height); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
+
+    function drawPlayer() {
+      ctx.fillStyle='#fff'; ctx.font=player.size+'px sans-serif';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(player.skin, player.x, player.y);
+    }
+
+    function spawnObstacles() {
+      if(frame%60===0) {
+        const lanes=[0,1,2];
+        // chance to spawn 2 obstacles
+        if(Math.random()<0.4) {
+          // pick two distinct
+          const first=Math.floor(Math.random()*3);
+          lanes.splice(lanes.indexOf(first),1);
+          const second=lanes[Math.floor(Math.random()*2)];
+          [first,second].forEach(l=>{
+            obstacles.push({x:laneCenter(l),y:-40,size:32,skin:'🚧'});
+          });
+        } else {
+          const l=Math.floor(Math.random()*3);
+          obstacles.push({x:laneCenter(l),y:-40,size:32,skin:'🚧'});
+        }
+      }
+    }
+
+    function drawObstacles() {
+      ctx.fillStyle='#fff'; ctx.font='32px sans-serif';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      obstacles.forEach(o=>ctx.fillText(o.skin,o.x,o.y));
+    }
+
+    function update() {
+      frame++;
+      score=Math.floor(frame/10);
+      speed=4+score/100;
+      spawnObstacles();
+      obstacles.forEach(o=>o.y+=speed);
+      obstacles=obstacles.filter(o=>o.y<canvas.height+40);
+      obstacles.forEach(o=>{
+        if(Math.abs(o.x-player.x)<laneWidth/2 && Math.abs(o.y-player.y)<player.size) gameOver();
+      });
+      updateInfo();
+    }
+
+    function draw(){ drawRoad(); drawObstacles(); drawPlayer(); }
+
+    function loop(){ if(!isGameOver){ update(); draw(); requestAnimationFrame(loop);} }
+
+    function gameOver(){ if(isGameOver) return; isGameOver=true; bgMusic.pause(); crashSound.play();
+      highScore=Math.max(score,highScore);
+      localStorage.setItem('vCarHighScore',highScore);
+      updateInfo();
+    }
+
+    function restart(){ obstacles=[];frame=0;score=0;speed=4;isGameOver=false;
+      player.lane=1;player.x=laneCenter(1);player.y=canvas.height-50;
+      bgMusic.currentTime=0;bgMusic.play(); requestAnimationFrame(loop);
+    }
+
+    // keyboard
+    document.addEventListener('keydown',e=>{
+      if(isGameOver) return;
+      if(e.key==='ArrowLeft'&&player.lane>0){player.lane--;player.x=laneCenter(player.lane);}  
+      if(e.key==='ArrowRight'&&player.lane<2){player.lane++;player.x=laneCenter(player.lane);} 
+      if(e.key==='ArrowUp'&&player.y>30) player.y-=laneWidth/2;
+      if(e.key==='ArrowDown'&&player.y<canvas.height-30) player.y+=laneWidth/2;
+    });
+    // touch
+    function moveLeft(){ if(!isGameOver&&player.lane>0){player.lane--;player.x=laneCenter(player.lane);} }
+    function moveRight(){ if(!isGameOver&&player.lane<2){player.lane++;player.x=laneCenter(player.lane);} }
+    function moveUp(){ if(!isGameOver&&player.y>30) player.y-=laneWidth/2; }
+    function moveDown(){ if(!isGameOver&&player.y<canvas.height-30) player.y+=laneWidth/2; }
+
+    init();
+  </script>
+</body>
+</html>

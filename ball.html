@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Catch Game with Power-ups & Sounds</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      background: #111;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      font-family: sans-serif;
+    }
+    canvas {
+      background: #222;
+      border: 3px solid #fff;
+      border-radius: 10px;
+    }
+    #score {
+      position: absolute;
+      top: 10px;
+      font-size: 20px;
+      color: #0f0;
+      font-weight: bold;
+      text-shadow: 0 0 5px #0f0;
+    }
+  </style>
+</head>
+<body>
+  <div id="score">Score: 0</div>
+  <canvas id="gameCanvas" width="300" height="400"></canvas>
+  <audio id="catchSound" src="https://cdn.pixabay.com/audio/2022/03/15/audio_03c1c70371.mp3"></audio>
+  <audio id="powerupSound" src="https://cdn.pixabay.com/audio/2022/03/15/audio_38cbf3173d.mp3"></audio>
+  <audio id="gameOverSound" src="https://cdn.pixabay.com/audio/2022/03/15/audio_a7a6d6bc7f.mp3"></audio>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreDisplay = document.getElementById('score');
+    const catchSound = document.getElementById('catchSound');
+    const powerupSound = document.getElementById('powerupSound');
+    const gameOverSound = document.getElementById('gameOverSound');
+
+    let score = 0, speedTimer = 0, powerupTimer = 0, powerupActive = false;
+    let gameOver = false;
+
+    const basket = {
+      x: 110,
+      y: 360,
+      width: 30,
+      height: 15,
+      speed: 5,
+      moveLeft: false,
+      moveRight: false
+    };
+
+    const ball = {
+      x: Math.random() * 270 + 10,
+      y: 0,
+      radius: 10,
+      dy: 4
+    };
+
+    const powerup = {
+      x: Math.random() * 270 + 10,
+      y: -100,
+      size: 12,
+      dy: 2,
+      active: false
+    };
+
+    function drawBasket() {
+      ctx.fillStyle = powerupActive ? "cyan" : "#0f0";
+      ctx.fillRect(basket.x, basket.y, basket.width, basket.height);
+    }
+
+    function drawBall() {
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+      ctx.fillStyle = "#f00";
+      ctx.fill();
+      ctx.closePath();
+    }
+
+    function drawPowerup() {
+      if (powerup.active) {
+        ctx.fillStyle = "yellow";
+        ctx.fillRect(powerup.x, powerup.y, powerup.size, powerup.size);
+      }
+    }
+
+    function updateBall() {
+      ball.y += ball.dy;
+      if (
+        ball.y + ball.radius > basket.y &&
+        ball.x > basket.x &&
+        ball.x < basket.x + basket.width
+      ) {
+        score++;
+        scoreDisplay.textContent = "Score: " + score;
+        catchSound.play();
+        resetBall();
+      }
+      if (ball.y > canvas.height) {
+        if (!gameOver) {
+          gameOver = true;
+          gameOverSound.play();
+          setTimeout(() => {
+            alert("Game Over!\nScore: " + score);
+            document.location.reload();
+          }, 300);
+        }
+      }
+    }
+
+    function updatePowerup() {
+      if (!powerup.active && powerupTimer > 500) {
+        powerup.active = true;
+        powerup.y = -20;
+        powerup.x = Math.random() * 270;
+        powerupTimer = 0;
+      }
+
+      if (powerup.active) {
+        powerup.y += powerup.dy;
+        if (
+          powerup.y + powerup.size > basket.y &&
+          powerup.x > basket.x &&
+          powerup.x < basket.x + basket.width
+        ) {
+          activatePowerup();
+          powerup.active = false;
+        }
+
+        if (powerup.y > canvas.height) {
+          powerup.active = false;
+        }
+      }
+    }
+
+    function activatePowerup() {
+      powerupSound.play();
+      powerupActive = true;
+      basket.width = 60;
+      setTimeout(() => {
+        powerupActive = false;
+        basket.width = 30;
+      }, 5000);
+    }
+
+    function resetBall() {
+      ball.x = Math.random() * 270 + 10;
+      ball.y = 0;
+    }
+
+    function moveBasket() {
+      if (basket.moveLeft && basket.x > 0) basket.x -= basket.speed;
+      if (basket.moveRight && basket.x + basket.width < canvas.width) basket.x += basket.speed;
+    }
+
+    function gameLoop() {
+      if (gameOver) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawBasket();
+      drawBall();
+      drawPowerup();
+      moveBasket();
+      updateBall();
+      updatePowerup();
+
+      speedTimer++;
+      powerupTimer++;
+
+      if (speedTimer % 300 === 0) {
+        ball.dy += 0.5;
+        if (basket.speed < 10) basket.speed += 0.2;
+      }
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowLeft') basket.moveLeft = true;
+      if (e.key === 'ArrowRight') basket.moveRight = true;
+    });
+    document.addEventListener('keyup', e => {
+      if (e.key === 'ArrowLeft') basket.moveLeft = false;
+      if (e.key === 'ArrowRight') basket.moveRight = false;
+    });
+
+    canvas.addEventListener('touchstart', e => {
+      const x = e.touches[0].clientX - canvas.getBoundingClientRect().left;
+      if (x < canvas.width / 2) basket.moveLeft = true;
+      else basket.moveRight = true;
+    });
+    canvas.addEventListener('touchend', () => {
+      basket.moveLeft = false;
+      basket.moveRight = false;
+    });
+
+    gameLoop();
+  </script>
+</body>
+</html>

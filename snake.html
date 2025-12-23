@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>🌈 Color Snake Game</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {
+      background: linear-gradient(to right, #0f2027, #203a43, #2c5364);
+      color: #fff;
+      font-family: 'Segoe UI', sans-serif;
+      text-align: center;
+      margin: 0;
+      padding: 5px;
+    }
+
+    canvas {
+      border: 4px solid #fff;
+      background-color: #111;
+      box-shadow: 0 0 20px lime;
+      display: block;
+      margin: 10px auto;
+      touch-action: none;
+    }
+
+   
+
+    p {
+      font-size: 20px;
+    }
+
+    #gameOver {
+      position: absolute;
+      top: 40%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(0,0,0,0.8);
+      color: #ff0066;
+      padding: 5px;
+      border: 2px solid #fff;
+      border-radius: 15px;
+      display: none;
+    }
+
+    #gameOver button {
+      margin-top: 10px;
+      padding: 10px 20px;
+      background: #00ff99;
+      border: none;
+      font-weight: bold;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .play-btn {
+  display: inline-block;
+  margin-top: 1rem;
+  padding: 0.5rem 1rem;
+  background-color: #2196f3;
+  color: white;
+  text-decoration: none;
+  border-radius: 8px;
+}
+  </style>
+</head>
+<body>
+  <p>Score: <span id="score">0</span></p>
+  <canvas id="gameCanvas" width="400" height="400"></canvas>
+  
+   <a href="index.html" class="play-btn">back</a>
+  <div id="gameOver">
+    <h2>💀 Game Over!</h2>
+    <p>Your score: <span id="finalScore"></span></p>
+    <button onclick="restartGame()">Play Again</button>
+  </div>
+
+  <audio id="eatSound" src="https://www.soundjay.com/button/beep-07.wav" preload="auto"></audio>
+  <audio id="dieSound" src="https://www.soundjay.com/button/beep-10.wav" preload="auto"></audio>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const gameOverEl = document.getElementById('gameOver');
+    const finalScoreEl = document.getElementById('finalScore');
+    const eatSound = document.getElementById('eatSound');
+    const dieSound = document.getElementById('dieSound');
+
+    let snake, direction, food, score, gameInterval;
+
+    function randomFood() {
+      return {
+        x: Math.floor(Math.random() * 20) * 20,
+        y: Math.floor(Math.random() * 20) * 20
+      };
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Snake
+      ctx.fillStyle = '#00ffcc';
+      snake.forEach((s, i) => {
+        ctx.fillStyle = `hsl(${i * 20},100%,50%)`;
+        ctx.fillRect(s.x, s.y, 20, 20);
+      });
+
+      // Food (emoji)
+      ctx.font = "20px Arial";
+      ctx.fillText("🍎", food.x + 2, food.y + 18);
+
+      scoreEl.textContent = score;
+    }
+
+    function move() {
+      const head = {...snake[0]};
+      if (direction === 'UP') head.y -= 20;
+      if (direction === 'DOWN') head.y += 20;
+      if (direction === 'LEFT') head.x -= 20;
+      if (direction === 'RIGHT') head.x += 20;
+
+      snake.unshift(head);
+
+      // Eating food
+      if (head.x === food.x && head.y === food.y) {
+        score++;
+        food = randomFood();
+        eatSound.play();
+      } else {
+        snake.pop();
+      }
+
+      // Collision
+      const hitWall = head.x < 0 || head.x >= canvas.width || head.y < 0 || head.y >= canvas.height;
+      const hitSelf = snake.slice(1).some(s => s.x === head.x && s.y === head.y);
+
+      if (hitWall || hitSelf) {
+        dieSound.play();
+        clearInterval(gameInterval);
+        finalScoreEl.textContent = score;
+        gameOverEl.style.display = 'block';
+      }
+    }
+
+    function gameLoop() {
+      move();
+      draw();
+    }
+
+    function restartGame() {
+      snake = [{x: 200, y: 200}];
+      direction = 'RIGHT';
+      food = randomFood();
+      score = 0;
+      gameOverEl.style.display = 'none';
+      clearInterval(gameInterval);
+      gameInterval = setInterval(gameLoop, 200);
+    }
+
+    // Controls
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowUp' && direction !== 'DOWN') direction = 'UP';
+      if (e.key === 'ArrowDown' && direction !== 'UP') direction = 'DOWN';
+      if (e.key === 'ArrowLeft' && direction !== 'RIGHT') direction = 'LEFT';
+      if (e.key === 'ArrowRight' && direction !== 'LEFT') direction = 'RIGHT';
+    });
+
+    // Touch controls (mobile)
+    let startX = 0, startY = 0;
+    canvas.addEventListener("touchstart", e => {
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+    });
+
+    canvas.addEventListener("touchend", e => {
+      const dx = e.changedTouches[0].clientX - startX;
+      const dy = e.changedTouches[0].clientY - startY;
+      if (Math.abs(dx) > Math.abs(dy)) {
+        if (dx > 0 && direction !== 'LEFT') direction = 'RIGHT';
+        else if (dx < 0 && direction !== 'RIGHT') direction = 'LEFT';
+      } else {
+        if (dy > 0 && direction !== 'UP') direction = 'DOWN';
+        else if (dy < 0 && direction !== 'DOWN') direction = 'UP';
+      }
+    });
+
+    // Start game
+    restartGame();
+  </script>
+</body>
+</html>
